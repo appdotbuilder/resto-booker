@@ -1,19 +1,47 @@
+import { db } from '../db';
+import { customerProfilesTable } from '../db/schema';
 import { type UpdateCustomerProfileInput, type CustomerProfile } from '../schema';
+import { eq } from 'drizzle-orm';
 
-export async function updateCustomerProfile(input: UpdateCustomerProfileInput): Promise<CustomerProfile> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is updating an existing customer profile.
-    // Should validate tenant isolation and proper permissions.
-    return Promise.resolve({
-        id: input.id,
-        user_id: 0, // Placeholder
-        tenant_id: 0, // Placeholder
-        notes: input.notes !== undefined ? input.notes : null,
-        preferences: input.preferences !== undefined ? input.preferences : null,
-        total_reservations: 0,
-        no_show_count: 0,
-        vip_status: input.vip_status !== undefined ? input.vip_status : false,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as CustomerProfile);
-}
+export const updateCustomerProfile = async (input: UpdateCustomerProfileInput): Promise<CustomerProfile> => {
+  try {
+    // Check if customer profile exists
+    const existingProfile = await db.select()
+      .from(customerProfilesTable)
+      .where(eq(customerProfilesTable.id, input.id))
+      .execute();
+
+    if (existingProfile.length === 0) {
+      throw new Error(`Customer profile with id ${input.id} not found`);
+    }
+
+    // Build update object with only provided fields
+    const updateData: any = {
+      updated_at: new Date()
+    };
+
+    if (input.notes !== undefined) {
+      updateData.notes = input.notes;
+    }
+
+    if (input.preferences !== undefined) {
+      updateData.preferences = input.preferences;
+    }
+
+    if (input.vip_status !== undefined) {
+      updateData.vip_status = input.vip_status;
+    }
+
+    // Update customer profile
+    const result = await db.update(customerProfilesTable)
+      .set(updateData)
+      .where(eq(customerProfilesTable.id, input.id))
+      .returning()
+      .execute();
+
+    return result[0] as CustomerProfile;
+  } catch (error) {
+    console.error('Customer profile update failed:', error);
+    throw error;
+  }
+};

@@ -1,11 +1,12 @@
+import { db } from '../db';
+import { restaurantsTable } from '../db/schema';
 import { type CreateRestaurantInput, type Restaurant } from '../schema';
 
-export async function createRestaurant(input: CreateRestaurantInput): Promise<Restaurant> {
-    // This is a placeholder declaration! Real code should be implemented here.
-    // The goal of this handler is creating a new restaurant (tenant) and persisting it in the database.
-    // Should only be accessible by admin users and should validate business rules.
-    return Promise.resolve({
-        id: 0, // Placeholder ID
+export const createRestaurant = async (input: CreateRestaurantInput): Promise<Restaurant> => {
+  try {
+    // Insert restaurant record
+    const result = await db.insert(restaurantsTable)
+      .values({
         name: input.name,
         description: input.description || null,
         email: input.email,
@@ -18,9 +19,20 @@ export async function createRestaurant(input: CreateRestaurantInput): Promise<Re
         booking_policies: input.booking_policies || {},
         max_party_size: input.max_party_size,
         advance_booking_days: input.advance_booking_days,
-        booking_window_hours: input.booking_window_hours,
-        is_active: true,
-        created_at: new Date(),
-        updated_at: new Date()
-    } as Restaurant);
-}
+        booking_window_hours: input.booking_window_hours
+      })
+      .returning()
+      .execute();
+
+    // Return the result with proper type casting for JSON fields
+    const restaurant = result[0];
+    return {
+      ...restaurant,
+      opening_hours: restaurant.opening_hours as Record<string, string>,
+      booking_policies: (restaurant.booking_policies || {}) as Record<string, string>
+    };
+  } catch (error) {
+    console.error('Restaurant creation failed:', error);
+    throw error;
+  }
+};
